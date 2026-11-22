@@ -70,7 +70,7 @@ test("a field error also names the file", () => {
 });
 
 test("--catalog and --policy are parsed for check and chat", () => {
-  assert.deepEqual(parseCheckArgs(["--catalog", "a.json", "hi", "--policy", "b.json"]), { json: false, catalog: "a.json", policy: "b.json", reply: "hi" });
+  assert.deepEqual(parseCheckArgs(["--catalog", "a.json", "hi", "--policy", "b.json"]), { json: false, explain: false, catalog: "a.json", policy: "b.json", reply: "hi" });
   assert.deepEqual(parseChatArgs(["--policy", "b.json"]), { policy: "b.json" });
   assert.deepEqual(parseChatArgs([]), {});
 });

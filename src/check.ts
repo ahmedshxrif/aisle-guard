@@ -1,6 +1,6 @@
 // The logic behind `aisle-guard check`, kept apart from the CLI so tests can call it directly.
 
-import { checkReply, type Policy, type Verdict } from "./guardrails.ts";
+import { checkReply, describeBacking, type Policy, type Verdict } from "./guardrails.ts";
 import type { Product } from "./catalog.ts";
 
 export interface CheckArgs {
@@ -9,15 +9,17 @@ export interface CheckArgs {
   catalog?: string;
   policy?: string;
   json: boolean;
+  explain: boolean;
   reply: string;
 }
 
 export function parseCheckArgs(args: string[]): CheckArgs {
-  const parsed: CheckArgs = { json: false, reply: "" };
+  const parsed: CheckArgs = { json: false, explain: false, reply: "" };
   const words: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]!;
     if (arg === "--json") parsed.json = true;
+    else if (arg === "--explain") parsed.explain = true;
     else if (arg === "--product") parsed.product = args[++i] ?? "";
     else if (arg === "--file") parsed.file = args[++i] ?? "";
     else if (arg === "--catalog") parsed.catalog = args[++i] ?? "";
@@ -39,13 +41,14 @@ export interface CheckResult {
 }
 
 // Shape documented in the README: one object per reply, one per line.
-export function formatJson(replies: string[], verdicts: Verdict[]): string {
+// With --explain each object also carries "backing": the spec line behind every figure that passed.
+export function formatJson(replies: string[], verdicts: Verdict[], explain = false): string {
   return replies
-    .map((reply, i) => JSON.stringify({ reply, ok: verdicts[i]!.ok, violations: verdicts[i]!.violations }))
+    .map((reply, i) => JSON.stringify({ reply, ok: verdicts[i]!.ok, violations: verdicts[i]!.violations, ...(explain && { backing: verdicts[i]!.backing }) }))
     .join("\n");
 }
 
-function formatText(replies: string[], verdicts: Verdict[]): string {
+function formatText(replies: string[], verdicts: Verdict[], explain = false): string {
   const lines: string[] = [];
   const several = replies.length > 1;
   verdicts.forEach((verdict, i) => {
@@ -56,14 +59,15 @@ function formatText(replies: string[], verdicts: Verdict[]): string {
       lines.push(several ? `BLOCKED${label}` : "BLOCKED:");
       for (const v of verdict.violations) lines.push(`  [${v.rule}] "${v.excerpt}" - ${v.detail}`);
     }
+    if (explain) for (const b of verdict.backing) lines.push(`  backed: ${describeBacking(b)}`);
   });
   return lines.join("\n");
 }
 
-export function checkReplies(replies: string[], products: Product[], json: boolean, policy: Partial<Policy> = {}): CheckResult {
+export function checkReplies(replies: string[], products: Product[], json: boolean, policy: Partial<Policy> = {}, explain = false): CheckResult {
   const verdicts = replies.map((reply) => checkReply(reply, products, policy));
   return {
-    output: json ? formatJson(replies, verdicts) : formatText(replies, verdicts),
+    output: json ? formatJson(replies, verdicts, explain) : formatText(replies, verdicts, explain),
     blocked: verdicts.some((v) => !v.ok),
   };
 }

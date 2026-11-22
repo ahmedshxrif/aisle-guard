@@ -32,9 +32,28 @@ export const defaultPolicy: Policy = {
   allowedPlainNumbers: [],
 };
 
+/** A figure in the reply and the spec line that backs it. */
+export interface Backing {
+  /** The words in the reply, for example "650 litres". */
+  excerpt: string;
+  value: number;
+  unit: Unit;
+  /** The spec label, for example "Capacity". Figures allowed by the policy are labelled "Allowed by policy". */
+  label: string;
+  /** The product whose spec sheet backs the figure. Left out for figures allowed by the policy. */
+  productId?: string;
+}
+
 export interface Verdict {
   ok: boolean;
   violations: Violation[];
+  /** One entry for each figure that the spec sheet (or the policy) backs. */
+  backing: Backing[];
+}
+
+/** One line for a backed figure, for example `650 litres -> Capacity: 650 l (fridge-650)`. */
+export function describeBacking(b: Backing): string {
+  return `${b.excerpt} -> ${b.label}: ${b.value} ${b.unit}${b.productId ? ` (${b.productId})` : ""}`;
 }
 
 const NUMBER_WORD = "zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|half|dozen";
@@ -148,11 +167,17 @@ export function checkReply(rawReply: string, products: Product[], policy: Partia
     }
   }
 
-  const allowed = [...products.flatMap((p) => p.specs), ...rules.allowedNumbers];
+  const allowed: Array<{ value: number; unit: Unit; label: string; productId?: string }> = [
+    ...products.flatMap((p) => p.specs.map((s) => ({ value: s.value, unit: s.unit, label: s.label, productId: p.id }))),
+    ...rules.allowedNumbers.map((n) => ({ ...n, label: "Allowed by policy" })),
+  ];
+  const backing: Backing[] = [];
   const found = quantities(reply);
   for (const q of found) {
-    const backed = allowed.some((s) => s.unit === q.unit && Math.abs(s.value - q.value) < 0.05);
-    if (!backed) violations.push({ rule: "unsupported-number", excerpt: q.excerpt, detail: `"${q.excerpt}" is not on the spec sheet. Only quote figures that are.` });
+    const source = allowed.find((s) => s.unit === q.unit && Math.abs(s.value - q.value) < 0.05);
+    if (source) {
+      backing.push({ excerpt: q.excerpt, value: source.value, unit: source.unit, label: source.label, ...(source.productId !== undefined && { productId: source.productId }) });
+    } else violations.push({ rule: "unsupported-number", excerpt: q.excerpt, detail: `"${q.excerpt}" is not on the spec sheet. Only quote figures that are.` });
   }
   // Every other number fails closed. A figure with an unknown unit ("30%", "2 m", "6 months")
   // or no unit at all cannot be checked against the sheet, so it may not be said.
@@ -176,5 +201,5 @@ export function checkReply(rawReply: string, products: Product[], policy: Partia
     violations.push({ rule: "too-long", excerpt: `${countSentences(reply)} sentences`, detail: `Keep spoken replies to ${rules.maxSentences} sentences or fewer.` });
   }
 
-  return { ok: violations.length === 0, violations };
+  return { ok: violations.length === 0, violations, backing };
 }

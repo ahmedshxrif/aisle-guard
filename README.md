@@ -57,6 +57,18 @@ Add `--json` to print one JSON object per reply, one per line:
 
 `ok` is `true` and `violations` is empty when the reply can be spoken. The exit code is 1 when any reply is blocked, 2 for a usage error such as an unreadable file, and 0 otherwise.
 
+## Seeing why a reply passed
+
+Add `--explain` to `check` to list the spec line behind every figure that was let through:
+
+```
+$ aisle-guard check "It holds 650 litres." --product fridge-650 --explain
+OK: this reply can be spoken.
+  backed: 650 litres -> Capacity: 650 l (fridge-650)
+```
+
+With `--json` each object gains a `backing` list. In code, `checkReply` always returns `backing`, one entry per figure with its `excerpt`, `value`, `unit`, `label` and `productId`. A figure allowed by the policy is labelled "Allowed by policy" and has no `productId`.
+
 ## Your own catalogue and policy
 
 The catalogue and the block list are built in, but you can bring your own as JSON files. Both `check` and `chat` take them:
@@ -102,7 +114,7 @@ git clone https://github.com/ahmedshxrif/aisle-guard
 cd aisle-guard
 npm install
 
-npm test          # 59 tests
+npm test          # 62 tests
 npm run eval      # 44 labelled replies, every verdict checked
 npm run chat      # talk to it in the terminal
 ```

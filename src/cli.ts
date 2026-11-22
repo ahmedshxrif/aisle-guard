@@ -50,10 +50,10 @@ if (command === "check") {
     replies = [];
   }
   if (replies.length === 0) {
-    console.error('Usage: aisle-guard check "<reply>" [--product <id>] [--file <path>] [--json] [--catalog <file>] [--policy <file>]\n(with no reply, replies are read from standard input, one per line)');
+    console.error('Usage: aisle-guard check "<reply>" [--product <id>] [--file <path>] [--json] [--explain] [--catalog <file>] [--policy <file>]\n(with no reply, replies are read from standard input, one per line)');
     exit(2);
   }
-  const result = checkReplies(replies, product ? [product] : config.products, args.json, config.policy);
+  const result = checkReplies(replies, product ? [product] : config.products, args.json, config.policy, args.explain);
   console.log(result.output);
   if (result.blocked) exit(1);
 } else if (command === "chat") {
@@ -81,5 +81,5 @@ if (command === "check") {
     console.log(`assistant [${result.source}] > ${result.text}`);
   }
 } else {
-  console.log('aisle-guard\n\n  check "<reply>" [--product <id>] [--file <path>] [--json] [--catalog <file>] [--policy <file>]\n                                     check replies against the rules\n  chat [--catalog <file>] [--policy <file>]\n                                     talk to the assistant in the terminal');
+  console.log('aisle-guard\n\n  check "<reply>" [--product <id>] [--file <path>] [--json] [--explain] [--catalog <file>] [--policy <file>]\n                                     check replies against the rules\n  chat [--catalog <file>] [--policy <file>]\n                                     talk to the assistant in the terminal');
 }
