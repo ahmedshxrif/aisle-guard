@@ -5,3 +5,4 @@ export { BudgetGuard, type BudgetOptions, type Reservation } from "./budget.ts";
 export { answer, fallbackReply, systemPrompt, type Answer, type AssistantOptions, type Session } from "./assistant.ts";
 export { anthropicModel, scriptedModel, costOf, ModelDeclined, type Model, type ModelReply, type ModelRequest, type Turn } from "./model.ts";
 export { loadCatalog, loadPolicy, parseCatalog, parsePolicy, ConfigError } from "./config.ts";
+export { createStreamChecker, type StreamChecker, type StreamUpdate } from "./stream.ts";

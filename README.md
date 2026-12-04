@@ -83,6 +83,24 @@ aisle-guard chat --catalog examples/products.json
 
 `examples/products.json` and `examples/policy.json` show the full shape. If a file is wrong, the command stops with exit code 2 and says which field to fix, for example `catalog[0].specs[1].unit: must be one of: l, kg, cm, ...`. In code, use `loadCatalog(path)` and `loadPolicy(path)`.
 
+## Checking a reply as it streams
+
+A spoken assistant wants to start talking before the whole reply exists. `createStreamChecker` takes text as it arrives and releases each complete sentence only after it has passed the rules.
+
+```ts
+import { createStreamChecker, findProduct } from "aisle-guard";
+
+const stream = createStreamChecker([findProduct("fridge-650")!]);
+for await (const chunk of modelStream) {
+  const { released, blocked, violations } = stream.push(chunk);
+  for (const sentence of released) speak(sentence);
+  if (blocked) break; // violations says which rules were broken
+}
+const last = stream.end(); // checks the unfinished last sentence
+```
+
+A sentence counts as complete once whitespace follows its full stop, question mark or exclamation mark, so "91.2 cm" is not split. The first bad sentence stops the stream: it and everything after it are held back. Sentences already released cannot be taken back, so keep the first sentences safe. The length rule is counted across the whole stream. It takes the same `policy` as `checkReply`.
+
 ## How a reply travels
 
 ```mermaid
@@ -114,7 +132,7 @@ git clone https://github.com/ahmedshxrif/aisle-guard
 cd aisle-guard
 npm install
 
-npm test          # 62 tests
+npm test          # 72 tests
 npm run eval      # 44 labelled replies, every verdict checked
 npm run chat      # talk to it in the terminal
 ```
@@ -167,6 +185,7 @@ console.log(reply.text, reply.source, reply.caught);
 |---|---|
 | `src/guardrails.ts` | The five rules |
 | `src/assistant.ts` | Routing, the retry and the fallback |
+| `src/stream.ts` | Checking a reply sentence by sentence as it streams |
 | `src/check.ts` | Reading replies from a file or input, and the JSON output |
 | `src/config.ts` | Loading and checking the catalogue and policy files |
 | `src/fit.ts` | "Will it fit?" arithmetic |
