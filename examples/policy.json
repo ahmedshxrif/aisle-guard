@@ -7,5 +7,6 @@
   ],
   "maxSentences": 3,
   "allowedNumbers": [],
-  "allowedPlainNumbers": []
+  "allowedPlainNumbers": [],
+  "disabledRules": []
 }

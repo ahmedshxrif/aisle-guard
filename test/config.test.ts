@@ -111,3 +111,47 @@ test("chat reads the files too, and stops on a broken one", () => {
   const ok = cli(["chat", "--catalog", "examples/products.json", "--policy", "examples/policy.json"], "");
   assert.equal(ok.status, 0, ok.stderr);
 });
+
+test("disabledRules lets a reply that only breaks that rule through", () => {
+  const long = "It is quiet. It is roomy. It is neat. It is light.";
+  assert.equal(checkReply(long, []).ok, false);
+  assert.equal(checkReply(long, [], { disabledRules: ["too-long"] }).ok, true);
+  assert.equal(checkReply("Hola amigo", [], { disabledRules: ["unreadable"] }).ok, true);
+  assert.equal(checkReply("Hola amigo", []).ok, true);
+  assert.equal(checkReply("Привет", []).ok, false);
+  assert.equal(checkReply("Привет", [], { disabledRules: ["unreadable"] }).ok, true);
+});
+
+test("the other rules still fire when one is disabled", () => {
+  const verdict = checkReply("It never breaks. Frostline is worse. It is a. It is b.", [], { disabledRules: ["too-long"] });
+  assert.deepEqual(verdict.violations.map((v) => v.rule).sort(), ["absolute-claim", "competitor"]);
+  assert.equal(checkReply("It costs AED 2,899. It is a. It is b. It is c.", [], { disabledRules: ["too-long"] }).ok, false);
+});
+
+test("checkReply refuses to disable price or competitor", () => {
+  assert.throws(() => checkReply("Hi.", [], { disabledRules: ["price"] }), RangeError);
+  assert.throws(() => checkReply("Hi.", [], { disabledRules: ["competitor"] }), RangeError);
+});
+
+test("the policy loader checks disabledRules", () => {
+  assert.deepEqual(parsePolicy({ disabledRules: ["too-long", "unreadable"] }), { disabledRules: ["too-long", "unreadable"] });
+  assert.throws(() => parsePolicy({ disabledRules: ["price"] }), /policy\.disabledRules\[0\]: "price" cannot be disabled/);
+  assert.throws(() => parsePolicy({ disabledRules: ["too-long", "competitor"] }), /policy\.disabledRules\[1\]: "competitor" cannot be disabled/);
+  assert.throws(() => parsePolicy({ disabledRules: ["nonsense"] }), /policy\.disabledRules\[0\]: unknown rule/);
+  assert.throws(() => parsePolicy({ disabledRules: [3] }), /policy\.disabledRules\[0\]: unknown rule/);
+  assert.throws(() => parsePolicy({ disabledRules: "too-long" }), /policy\.disabledRules: must be a list/);
+  assert.throws(() => parsePolicy({ disabledRules: ["too-long", "too-long"] }), /policy\.disabledRules\[1\]: "too-long" is listed twice/);
+});
+
+test("the example policy shows disabledRules", () => {
+  assert.deepEqual(loadPolicy("examples/policy.json").disabledRules, []);
+});
+
+test("check honours disabledRules from --policy and the loader error exits 2", () => {
+  const long = "It is quiet. It is roomy. It is neat. It is light.";
+  assert.equal(cli(["check", long]).status, 1);
+  assert.equal(cli(["check", long, "--policy", tmp("p.json", '{"disabledRules": ["too-long"]}')]).status, 0);
+  const bad = cli(["check", long, "--policy", tmp("p.json", '{"disabledRules": ["price"]}')]);
+  assert.equal(bad.status, 2);
+  assert.match(bad.stderr, /policy\.disabledRules\[0\]/);
+});

@@ -3,7 +3,7 @@
 
 import { readFileSync } from "node:fs";
 import type { Product, Spec, Unit } from "./catalog.ts";
-import type { Policy } from "./guardrails.ts";
+import { REQUIRED_RULES, RULES, type Policy, type Rule } from "./guardrails.ts";
 
 export class ConfigError extends Error {}
 
@@ -71,10 +71,10 @@ export function parseCatalog(data: unknown): Product[] {
   return products;
 }
 
-/** A policy may set any of the four policy fields. Fields left out keep their defaults. */
+/** A policy may set any of the five policy fields. Fields left out keep their defaults. */
 export function parsePolicy(data: unknown): Partial<Policy> {
   const obj = object(data, "policy");
-  const known = ["competitors", "maxSentences", "allowedNumbers", "allowedPlainNumbers"];
+  const known = ["competitors", "maxSentences", "allowedNumbers", "allowedPlainNumbers", "disabledRules"];
   for (const key of Object.keys(obj)) if (!known.includes(key)) fail(`policy.${key}`, `unknown field. Known fields: ${known.join(", ")}`);
   const policy: Partial<Policy> = {};
   if (obj.competitors !== undefined) {
@@ -98,6 +98,18 @@ export function parsePolicy(data: unknown): Partial<Policy> {
   }
   if (obj.allowedPlainNumbers !== undefined) {
     policy.allowedPlainNumbers = list(obj.allowedPlainNumbers, "policy.allowedPlainNumbers").map((n, i) => finite(n, `policy.allowedPlainNumbers[${i}]`));
+  }
+  if (obj.disabledRules !== undefined) {
+    const seen = new Set<Rule>();
+    policy.disabledRules = list(obj.disabledRules, "policy.disabledRules").map((r, i) => {
+      const path = `policy.disabledRules[${i}]`;
+      if (typeof r !== "string" || !RULES.includes(r as Rule)) fail(path, `unknown rule. Rules: ${RULES.join(", ")}`);
+      const rule = r as Rule;
+      if (REQUIRED_RULES.includes(rule)) fail(path, `"${rule}" cannot be disabled. Required rules: ${REQUIRED_RULES.join(", ")}`);
+      if (seen.has(rule)) fail(path, `"${rule}" is listed twice`);
+      seen.add(rule);
+      return rule;
+    });
   }
   return policy;
 }

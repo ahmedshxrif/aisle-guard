@@ -79,7 +79,8 @@ aisle-guard chat --catalog examples/products.json
 ```
 
 - `--catalog` is a list of products. Each has an `id`, a `name`, a `category` (`refrigerator`, `washer` or `dryer`), `specs` (each with a `label`, a `value` and a `unit`) and optional `features`.
-- `--policy` is an object with any of `competitors`, `maxSentences`, `allowedNumbers` and `allowedPlainNumbers`. A field you leave out keeps its default.
+- `--policy` is an object with any of `competitors`, `maxSentences`, `allowedNumbers`, `allowedPlainNumbers` and `disabledRules`. A field you leave out keeps its default.
+- `disabledRules` switches rules off, for example `["too-long"]` for a deployment that is not spoken. You can disable `unsupported-number`, `absolute-claim`, `too-long` and `unreadable`. The loader refuses `price` and `competitor`, and any name that is not a rule. A reply that breaks only a disabled rule passes. The other rules still fire.
 
 `examples/products.json` and `examples/policy.json` show the full shape. If a file is wrong, the command stops with exit code 2 and says which field to fix, for example `catalog[0].specs[1].unit: must be one of: l, kg, cm, ...`. In code, use `loadCatalog(path)` and `loadPolicy(path)`.
 
@@ -132,7 +133,7 @@ git clone https://github.com/ahmedshxrif/aisle-guard
 cd aisle-guard
 npm install
 
-npm test          # 72 tests
+npm test          # 79 tests
 npm run eval      # 44 labelled replies, every verdict checked
 npm run chat      # talk to it in the terminal
 ```

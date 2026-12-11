@@ -83,3 +83,13 @@ test("blank text releases nothing and is not blocked", () => {
   assert.equal(s.push("  \n ").blocked, false);
   assert.deepEqual(s.end(), { released: [], blocked: false, violations: [] });
 });
+
+test("a stream with too-long disabled releases more sentences than maxSentences", () => {
+  const text = "It is quiet. It is roomy. It is neat. It is light. ";
+  const strict = createStreamChecker([], {});
+  assert.equal(strict.push(text).blocked, true);
+  const open = createStreamChecker([], { disabledRules: ["too-long"] });
+  const update = open.push(text);
+  assert.equal(update.blocked, false);
+  assert.equal(update.released.length, 4);
+});

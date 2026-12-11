@@ -34,7 +34,7 @@ export function createStreamChecker(products: Product[], policy: Partial<Policy>
     const verdict = checkReply(sentence, products, perSentence);
     if (!verdict.ok) {
       violations = verdict.violations;
-    } else if (releasedCount >= rules.maxSentences) {
+    } else if (releasedCount >= rules.maxSentences && !rules.disabledRules.includes("too-long")) {
       violations = [{ rule: "too-long", excerpt: `more than ${rules.maxSentences} sentences`, detail: `Keep spoken replies to ${rules.maxSentences} sentences or fewer.` }];
     } else {
       releasedCount++;

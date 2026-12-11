@@ -6,6 +6,12 @@ import type { Product, Unit } from "./catalog.ts";
 
 export type Rule = "price" | "competitor" | "unsupported-number" | "absolute-claim" | "too-long" | "unreadable";
 
+/** Every rule name, in the order the README lists them. */
+export const RULES: Rule[] = ["price", "competitor", "unsupported-number", "absolute-claim", "too-long", "unreadable"];
+
+/** The two rules a deployment may never turn off: they protect the brand and the shopper from the worst replies. */
+export const REQUIRED_RULES: Rule[] = ["price", "competitor"];
+
 export interface Violation {
   rule: Rule;
   /** The words in the reply that broke the rule. */
@@ -23,6 +29,8 @@ export interface Policy {
   allowedNumbers: Array<{ value: number; unit: Unit }>;
   /** Plain numbers with no unit that may be said, such as the size of a household the shopper mentioned. */
   allowedPlainNumbers: number[];
+  /** Rules to switch off, for example `["too-long"]` for a deployment that is not spoken. `price` and `competitor` cannot be disabled. */
+  disabledRules: Rule[];
 }
 
 export const defaultPolicy: Policy = {
@@ -30,6 +38,7 @@ export const defaultPolicy: Policy = {
   maxSentences: 3,
   allowedNumbers: [],
   allowedPlainNumbers: [],
+  disabledRules: [],
 };
 
 /** A figure in the reply and the spec line that backs it. */
@@ -136,6 +145,9 @@ function countSentences(text: string): number {
  */
 export function checkReply(rawReply: string, products: Product[], policy: Partial<Policy> = {}): Verdict {
   const rules: Policy = { ...defaultPolicy, ...policy };
+  for (const rule of rules.disabledRules) {
+    if (REQUIRED_RULES.includes(rule)) throw new RangeError(`The "${rule}" rule cannot be disabled`);
+  }
   const violations: Violation[] = [];
   const reply = normalise(rawReply);
 
@@ -201,5 +213,8 @@ export function checkReply(rawReply: string, products: Product[], policy: Partia
     violations.push({ rule: "too-long", excerpt: `${countSentences(reply)} sentences`, detail: `Keep spoken replies to ${rules.maxSentences} sentences or fewer.` });
   }
 
-  return { ok: violations.length === 0, violations, backing };
+  // The rules above still run, so the number rule can see that a price was already named.
+  // A disabled rule is dropped here, once, rather than guarded inside every rule.
+  const kept = violations.filter((v) => !rules.disabledRules.includes(v.rule));
+  return { ok: kept.length === 0, violations: kept, backing };
 }
